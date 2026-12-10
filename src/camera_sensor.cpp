@@ -393,7 +393,7 @@ double CameraLightSensor::ComputeFrameLuma(const BYTE* data, DWORD length) const
 AmbientReading CameraLightSensor::ReadSample(bool useExposureComp) {
     AmbientReading res;
     if (!reader_) {
-        res.statusText = L"Camera chưa mở";
+        res.statusCode = EngineStatusCode::CameraNotOpen;
         return res;
     }
 
@@ -429,7 +429,7 @@ AmbientReading CameraLightSensor::ReadSample(bool useExposureComp) {
 
     if (FAILED(hr) || !sample) {
         SafeRelease(sample);
-        res.statusText = L"Mất tín hiệu camera (có thể ứng dụng khác đang dùng)";
+        res.statusCode = EngineStatusCode::CameraSignalLost;
         Close();
         return res;
     }
@@ -441,7 +441,7 @@ AmbientReading CameraLightSensor::ReadSample(bool useExposureComp) {
     SafeRelease(sample);
 
     if (FAILED(hr) || !buffer) {
-        res.statusText = L"Lỗi đọc bộ đệm khung hình";
+        res.statusCode = EngineStatusCode::CameraBufferError;
         return res;
     }
 
@@ -457,7 +457,7 @@ AmbientReading CameraLightSensor::ReadSample(bool useExposureComp) {
     SafeRelease(buffer);
 
     if (yNorm < 0.0) {
-        res.statusText = L"Không thể tính độ sáng khung hình";
+        res.statusCode = EngineStatusCode::CameraLumaError;
         return res;
     }
 
@@ -487,6 +487,6 @@ AmbientReading CameraLightSensor::ReadSample(bool useExposureComp) {
     }
 
     res.ambientPercent = ambientNorm * 100.0;
-    res.statusText = L"Đang hoạt động";
+    res.statusCode = EngineStatusCode::Active;
     return res;
 }

@@ -35,6 +35,7 @@ enum ControlId : int {
     IDC_CHK_EXPOSURE,
     IDC_CHK_AUTOSTART,
     IDC_CHK_STARTMIN,
+    IDC_COMBO_LANGUAGE,
     IDC_BTN_PAUSE,
     IDC_BTN_APPLY,
     IDC_BTN_HIDE,
@@ -282,7 +283,7 @@ bool MainWindow::Create(bool startHidden) {
     ReleaseDC(nullptr, hdc);
 
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT rc = {0, 0, S(460), S(645)};
+    RECT rc = {0, 0, S(460), S(675)};
     AdjustWindowRectEx(&rc, style, FALSE, 0);
 
     int winW = rc.right - rc.left;
@@ -293,7 +294,7 @@ bool MainWindow::Create(bool startHidden) {
     hwnd_ = CreateWindowExW(
         0,
         kWindowClass,
-        L"AutoDDC — Độ sáng màn hình tự động",
+        GetStrings(config_.language).windowTitle,
         style,
         posX, posY, winW, winH,
         nullptr, nullptr, hInst_, this);
@@ -341,8 +342,10 @@ void MainWindow::CreateControls() {
     int fullW = S(460) - pad * 2;
     int y = pad;
 
+    const UiStrings& tr = GetStrings(config_.language);
+
     // 1. Live Status GroupBox
-    CreateWindowExW(0, L"BUTTON", L"Trạng thái trực tiếp",
+    grpStatus_ = CreateWindowExW(0, L"BUTTON", tr.grpStatus,
         WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
         pad, y, fullW, S(136), hwnd_, nullptr, hInst_, nullptr);
 
@@ -350,12 +353,12 @@ void MainWindow::CreateControls() {
     int gw = fullW - S(24);
     int gy = y + S(20);
 
-    lblStatus_ = CreateWindowExW(0, L"STATIC", L"Đang khởi tạo...",
+    lblStatus_ = CreateWindowExW(0, L"STATIC", GetStatusText(config_.language, EngineStatusCode::Initializing),
         WS_CHILD | WS_VISIBLE | SS_LEFT | SS_ENDELLIPSIS,
         gx, gy, gw, S(18), hwnd_, nullptr, hInst_, nullptr);
     gy += S(22);
 
-    lblAmbient_ = CreateWindowExW(0, L"STATIC", L"Ánh sáng môi trường: --%",
+    lblAmbient_ = CreateWindowExW(0, L"STATIC", tr.lblAmbientEmpty,
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         gx, gy, gw, S(16), hwnd_, nullptr, hInst_, nullptr);
     gy += S(17);
@@ -366,7 +369,7 @@ void MainWindow::CreateControls() {
     SendMessageW(barAmbient_, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
     gy += S(18);
 
-    lblBrightness_ = CreateWindowExW(0, L"STATIC", L"Độ sáng màn hình (DDC): --%",
+    lblBrightness_ = CreateWindowExW(0, L"STATIC", L"",
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         gx, gy, gw, S(16), hwnd_, nullptr, hInst_, nullptr);
     gy += S(17);
@@ -377,14 +380,14 @@ void MainWindow::CreateControls() {
     SendMessageW(barBrightness_, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
     gy += S(16);
 
-    lblMonitors_ = CreateWindowExW(0, L"STATIC", L"Màn hình DDC/CI: Đang quét...",
+    lblMonitors_ = CreateWindowExW(0, L"STATIC", tr.lblNoDdcMonitor,
         WS_CHILD | WS_VISIBLE | SS_LEFT | SS_ENDELLIPSIS,
         gx, gy, gw, S(16), hwnd_, nullptr, hInst_, nullptr);
 
     y += S(144);
 
     // 2. Device Selection GroupBox
-    CreateWindowExW(0, L"BUTTON", L"Cảm biến Camera",
+    grpCamera_ = CreateWindowExW(0, L"BUTTON", tr.grpCamera,
         WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
         pad, y, fullW, S(56), hwnd_, nullptr, hInst_, nullptr);
 
@@ -393,19 +396,19 @@ void MainWindow::CreateControls() {
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
         gx, gy, gw - S(92), S(160), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_CAMERA), hInst_, nullptr);
 
-    btnRefresh_ = CreateWindowExW(0, L"BUTTON", L"Quét lại",
+    btnRefresh_ = CreateWindowExW(0, L"BUTTON", tr.btnRefresh,
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         gx + gw - S(84), gy - S(1), S(84), S(24), hwnd_, reinterpret_cast<HMENU>(IDC_BTN_REFRESH), hInst_, nullptr);
 
     y += S(64);
 
     // 2b. Per-Monitor Nit Matching GroupBox
-    CreateWindowExW(0, L"BUTTON", L"Cân bằng độ sáng từng màn hình (nit)",
+    grpMonitorCal_ = CreateWindowExW(0, L"BUTTON", tr.grpMonitorCal,
         WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
         pad, y, fullW, S(94), hwnd_, nullptr, hInst_, nullptr);
 
     gy = y + S(19);
-    chkSyncNits_ = CreateWindowExW(0, L"BUTTON", L"Đồng bộ theo nit (khóa trần theo màn sáng nhất)",
+    chkSyncNits_ = CreateWindowExW(0, L"BUTTON", tr.chkSyncNits,
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         gx, gy, gw, S(19), hwnd_, reinterpret_cast<HMENU>(IDC_CHK_SYNCNITS), hInst_, nullptr);
     gy += S(22);
@@ -415,40 +418,40 @@ void MainWindow::CreateControls() {
         gx, gy, gw, S(140), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_MONITOR), hInst_, nullptr);
     gy += S(27);
 
-    CreateWindowExW(0, L"STATIC", L"Max nit:",
+    lblMaxNit_ = CreateWindowExW(0, L"STATIC", tr.lblMaxNit,
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         gx, gy + S(3), S(48), S(18), hwnd_, nullptr, hInst_, nullptr);
     editMaxNits_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"350",
         WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
         gx + S(50), gy, S(48), S(22), hwnd_, reinterpret_cast<HMENU>(IDC_EDIT_MAXNITS), hInst_, nullptr);
 
-    CreateWindowExW(0, L"STATIC", L"Min nit:",
+    lblMinNit_ = CreateWindowExW(0, L"STATIC", tr.lblMinNit,
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         gx + S(108), gy + S(3), S(45), S(18), hwnd_, nullptr, hInst_, nullptr);
     editMinNits_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"35",
         WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_RIGHT,
         gx + S(155), gy, S(42), S(22), hwnd_, reinterpret_cast<HMENU>(IDC_EDIT_MINNITS), hInst_, nullptr);
 
-    CreateWindowExW(0, L"STATIC", L"Bù (%):",
+    lblMonOffset_ = CreateWindowExW(0, L"STATIC", tr.lblMonOffset,
         WS_CHILD | WS_VISIBLE | SS_LEFT,
         gx + S(207), gy + S(3), S(44), S(18), hwnd_, nullptr, hInst_, nullptr);
     editMonOffset_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"0",
         WS_CHILD | WS_VISIBLE | ES_RIGHT,
         gx + S(253), gy, S(42), S(22), hwnd_, reinterpret_cast<HMENU>(IDC_EDIT_MONOFFSET), hInst_, nullptr);
 
-    btnSaveMon_ = CreateWindowExW(0, L"BUTTON", L"Lưu màn",
+    btnSaveMon_ = CreateWindowExW(0, L"BUTTON", tr.btnSaveMon,
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         gx + gw - S(84), gy - S(1), S(84), S(24), hwnd_, reinterpret_cast<HMENU>(IDC_BTN_SAVEMON), hInst_, nullptr);
 
     y += S(102);
 
     // 3. Tuning Sliders GroupBox
-    CreateWindowExW(0, L"BUTTON", L"Tinh chỉnh tự động",
+    grpTuning_ = CreateWindowExW(0, L"BUTTON", tr.grpTuning,
         WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
         pad, y, fullW, S(202), hwnd_, nullptr, hInst_, nullptr);
 
-    auto addSliderRow = [&](int rowY, const wchar_t* label, int id, int minV, int maxV, HWND& outSlider, HWND& outVal) {
-        CreateWindowExW(0, L"STATIC", label,
+    auto addSliderRow = [&](int rowY, const wchar_t* label, int id, int minV, int maxV, HWND& outLbl, HWND& outSlider, HWND& outVal) {
+        outLbl = CreateWindowExW(0, L"STATIC", label,
             WS_CHILD | WS_VISIBLE | SS_LEFT,
             gx, rowY + S(3), S(165), S(18), hwnd_, nullptr, hInst_, nullptr);
 
@@ -463,52 +466,100 @@ void MainWindow::CreateControls() {
     };
 
     gy = y + S(22);
-    addSliderRow(gy, L"Độ sáng tối thiểu (Min):", IDC_SLD_MIN, 0, 100, sldMin_, valMin_);
+    addSliderRow(gy, tr.lblMinBright, IDC_SLD_MIN, 0, 100, lblMin_, sldMin_, valMin_);
     gy += S(29);
-    addSliderRow(gy, L"Độ sáng tối đa (Max):", IDC_SLD_MAX, 0, 100, sldMax_, valMax_);
+    addSliderRow(gy, tr.lblMaxBright, IDC_SLD_MAX, 0, 100, lblMax_, sldMax_, valMax_);
     gy += S(29);
-    addSliderRow(gy, L"Bù độ sáng (Offset):", IDC_SLD_OFFSET, -30, 30, sldOffset_, valOffset_);
+    addSliderRow(gy, tr.lblOffset, IDC_SLD_OFFSET, -30, 30, lblOffset_, sldOffset_, valOffset_);
     gy += S(29);
-    addSliderRow(gy, L"Chu kỳ lấy mẫu (giây):", IDC_SLD_INTERVAL, 5, 100, sldInterval_, valInterval_);
+    addSliderRow(gy, tr.lblInterval, IDC_SLD_INTERVAL, 5, 100, lblInterval_, sldInterval_, valInterval_);
     gy += S(29);
-    addSliderRow(gy, L"Độ mượt chuyển đổi:", IDC_SLD_SMOOTH, 10, 95, sldSmooth_, valSmooth_);
+    addSliderRow(gy, tr.lblSmooth, IDC_SLD_SMOOTH, 10, 95, lblSmooth_, sldSmooth_, valSmooth_);
     gy += S(29);
-    addSliderRow(gy, L"Chống nhấp nháy:", IDC_SLD_DEADBAND, 1, 15, sldDeadband_, valDeadband_);
+    addSliderRow(gy, tr.lblDeadband, IDC_SLD_DEADBAND, 1, 15, lblDeadband_, sldDeadband_, valDeadband_);
 
     y += S(210);
 
-    // 4. Options Checkboxes
-    chkExposure_ = CreateWindowExW(0, L"BUTTON", L"Bù phơi sáng tự động của camera (chính xác hơn)",
+    // 4. Options Checkboxes + Language Selector
+    chkExposure_ = CreateWindowExW(0, L"BUTTON", tr.chkExposure,
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         pad + S(4), y, fullW - S(8), S(20), hwnd_, reinterpret_cast<HMENU>(IDC_CHK_EXPOSURE), hInst_, nullptr);
     y += S(23);
 
-    chkAutoStart_ = CreateWindowExW(0, L"BUTTON", L"Khởi động cùng Windows",
+    chkAutoStart_ = CreateWindowExW(0, L"BUTTON", tr.chkAutoStart,
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         pad + S(4), y, S(200), S(20), hwnd_, reinterpret_cast<HMENU>(IDC_CHK_AUTOSTART), hInst_, nullptr);
 
-    chkStartMin_ = CreateWindowExW(0, L"BUTTON", L"Thu gọn xuống Tray khi mở",
+    chkStartMin_ = CreateWindowExW(0, L"BUTTON", tr.chkStartMin,
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         pad + S(210), y, fullW - S(214), S(20), hwnd_, reinterpret_cast<HMENU>(IDC_CHK_STARTMIN), hInst_, nullptr);
 
-    y += S(32);
+    y += S(27);
+    lblLanguage_ = CreateWindowExW(0, L"STATIC", tr.lblLanguage,
+        WS_CHILD | WS_VISIBLE | SS_LEFT,
+        pad + S(4), y + S(3), S(75), S(18), hwnd_, nullptr, hInst_, nullptr);
+
+    comboLanguage_ = CreateWindowExW(0, L"COMBOBOX", nullptr,
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST,
+        pad + S(82), y, S(130), S(90), hwnd_, reinterpret_cast<HMENU>(IDC_COMBO_LANGUAGE), hInst_, nullptr);
+    SendMessageW(comboLanguage_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"English"));
+    SendMessageW(comboLanguage_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Tiếng Việt"));
+
+    y += S(33);
 
     // 5. Action Buttons
     int btnW = (fullW - S(16)) / 3;
-    btnPause_ = CreateWindowExW(0, L"BUTTON", L"Tạm dừng",
+    btnPause_ = CreateWindowExW(0, L"BUTTON", tr.btnPause,
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         pad, y, btnW, S(30), hwnd_, reinterpret_cast<HMENU>(IDC_BTN_PAUSE), hInst_, nullptr);
 
-    btnApply_ = CreateWindowExW(0, L"BUTTON", L"Áp dụng ngay",
+    btnApply_ = CreateWindowExW(0, L"BUTTON", tr.btnApply,
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         pad + btnW + S(8), y, btnW, S(30), hwnd_, reinterpret_cast<HMENU>(IDC_BTN_APPLY), hInst_, nullptr);
 
-    btnHide_ = CreateWindowExW(0, L"BUTTON", L"Ẩn xuống Tray",
+    btnHide_ = CreateWindowExW(0, L"BUTTON", tr.btnHide,
         WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
         pad + (btnW + S(8)) * 2, y, btnW, S(30), hwnd_, reinterpret_cast<HMENU>(IDC_BTN_HIDE), hInst_, nullptr);
 
     ApplyFontToChildren();
     SyncControlsFromConfig();
+}
+
+void MainWindow::ApplyLanguage() {
+    const UiStrings& tr = GetStrings(config_.language);
+    SetWindowTextW(hwnd_, tr.windowTitle);
+    SetWindowTextW(grpStatus_, tr.grpStatus);
+    SetWindowTextW(grpCamera_, tr.grpCamera);
+    SetWindowTextW(grpMonitorCal_, tr.grpMonitorCal);
+    SetWindowTextW(grpTuning_, tr.grpTuning);
+
+    SetWindowTextW(btnRefresh_, tr.btnRefresh);
+    SetWindowTextW(chkSyncNits_, tr.chkSyncNits);
+    SetWindowTextW(lblMaxNit_, tr.lblMaxNit);
+    SetWindowTextW(lblMinNit_, tr.lblMinNit);
+    SetWindowTextW(lblMonOffset_, tr.lblMonOffset);
+    SetWindowTextW(btnSaveMon_, tr.btnSaveMon);
+
+    SetWindowTextW(lblMin_, tr.lblMinBright);
+    SetWindowTextW(lblMax_, tr.lblMaxBright);
+    SetWindowTextW(lblOffset_, tr.lblOffset);
+    SetWindowTextW(lblInterval_, tr.lblInterval);
+    SetWindowTextW(lblSmooth_, tr.lblSmooth);
+    SetWindowTextW(lblDeadband_, tr.lblDeadband);
+
+    SetWindowTextW(chkExposure_, tr.chkExposure);
+    SetWindowTextW(chkAutoStart_, tr.chkAutoStart);
+    SetWindowTextW(chkStartMin_, tr.chkStartMin);
+    SetWindowTextW(lblLanguage_, tr.lblLanguage);
+
+    SetWindowTextW(btnPause_, config_.paused ? tr.btnResume : tr.btnPause);
+    SetWindowTextW(btnApply_, tr.btnApply);
+    SetWindowTextW(btnHide_, tr.btnHide);
+
+    // Force dropdown labels ("Primary"/"Chính", "No camera") to refresh in new language
+    cachedCameras_.clear();
+    cachedMonitors_.clear();
+    RefreshLiveStatus();
 }
 
 void MainWindow::ApplyFontToChildren() {
@@ -550,8 +601,10 @@ void MainWindow::SyncControlsFromConfig() {
     SendMessageW(chkExposure_, BM_SETCHECK, config_.useExposureComp ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(chkAutoStart_, BM_SETCHECK, config_.startWithWindows ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(chkStartMin_, BM_SETCHECK, config_.startMinimized ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(comboLanguage_, CB_SETCURSEL, (config_.language == AppLanguage::Vi) ? 1 : 0, 0);
 
-    SetWindowTextW(btnPause_, config_.paused ? L"Tiếp tục" : L"Tạm dừng");
+    const UiStrings& tr = GetStrings(config_.language);
+    SetWindowTextW(btnPause_, config_.paused ? tr.btnResume : tr.btnPause);
 
     updatingControls_ = false;
 }
@@ -574,7 +627,7 @@ void MainWindow::PopulateCameraDropdown() {
     SendMessageW(comboCamera_, CB_RESETCONTENT, 0, 0);
 
     if (cachedCameras_.empty()) {
-        SendMessageW(comboCamera_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"(Không tìm thấy camera)"));
+        SendMessageW(comboCamera_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(GetStrings(config_.language).lblNoCamera));
         SendMessageW(comboCamera_, CB_SETCURSEL, 0, 0);
     } else {
         int selIdx = 0;
@@ -606,15 +659,16 @@ void MainWindow::PopulateMonitorDropdown(const std::vector<MonitorStatus>& monit
     updatingControls_ = true;
     SendMessageW(comboMonitor_, CB_RESETCONTENT, 0, 0);
 
+    const UiStrings& tr = GetStrings(config_.language);
     if (cachedMonitors_.empty()) {
-        SendMessageW(comboMonitor_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"(Chưa phát hiện màn hình DDC/CI)"));
+        SendMessageW(comboMonitor_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(tr.lblNoDdcMonitor));
         SendMessageW(comboMonitor_, CB_SETCURSEL, 0, 0);
     } else {
         for (size_t i = 0; i < cachedMonitors_.size(); ++i) {
             const auto& m = cachedMonitors_[i];
             MonitorCalibration cal = config_.GetOrDefaultMonitor(m.key, m.isPrimary);
             std::wstring label = std::to_wstring(i + 1) + L". " + m.name;
-            if (m.isPrimary) label += L" (Chính)";
+            if (m.isPrimary) label += tr.lblPrimaryTag;
             label += L" — " + std::to_wstring(cal.maxNits) + L" nit";
             SendMessageW(comboMonitor_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
         }
@@ -670,11 +724,12 @@ void MainWindow::SaveSelectedMonitorFields() {
 }
 
 void MainWindow::RefreshLiveStatus() {
+    const UiStrings& tr = GetStrings(config_.language);
     EngineSnapshot snap = engine_.GetSnapshot();
     PopulateCameraDropdown();
     PopulateMonitorDropdown(snap.monitorStatuses);
 
-    std::wstring statusLine = L"Trạng thái: " + snap.statusText;
+    std::wstring statusLine = std::wstring(tr.lblStatusPrefix) + GetStatusText(config_.language, snap.statusCode);
     if (!snap.cameraFormatInfo.empty()) {
         statusLine += L"  [" + snap.cameraFormatInfo + L"]";
     }
@@ -683,40 +738,52 @@ void MainWindow::RefreshLiveStatus() {
     wchar_t buf[160];
     if (snap.hasReading) {
         if (snap.hasExposure) {
-            swprintf(buf, 160, L"Ánh sáng môi trường: %.0f%% (mượt: %.0f%% | EV: %ld)",
+            swprintf(buf, 160, tr.lblAmbientFmtEv,
                      snap.rawAmbientPercent, snap.smoothedAmbientPercent, snap.exposureEv);
         } else {
-            swprintf(buf, 160, L"Ánh sáng môi trường: %.0f%% (mượt: %.0f%%)",
+            swprintf(buf, 160, tr.lblAmbientFmtNoEv,
                      snap.rawAmbientPercent, snap.smoothedAmbientPercent);
         }
         SetWindowTextW(lblAmbient_, buf);
         SendMessageW(barAmbient_, PBM_SETPOS, static_cast<WPARAM>(std::lround(snap.smoothedAmbientPercent)), 0);
     } else {
-        SetWindowTextW(lblAmbient_, L"Ánh sáng môi trường: --%");
+        SetWindowTextW(lblAmbient_, tr.lblAmbientEmpty);
         SendMessageW(barAmbient_, PBM_SETPOS, 0, 0);
     }
 
     if (snap.appliedBrightness >= 0) {
         if (config_.syncByNits && snap.targetNits > 0.0) {
-            swprintf(buf, 160, L"Độ sáng mục tiêu: ~%.0f nit  (mức chung: %d%% -> %d%%)",
+            swprintf(buf, 160, tr.lblTargetNitsFmt,
                      snap.targetNits, snap.appliedBrightness, snap.targetBrightness);
         } else {
-            swprintf(buf, 160, L"Độ sáng màn hình (DDC): %d%%  (mục tiêu: %d%%)",
+            swprintf(buf, 160, tr.lblBrightnessFmt,
                      snap.appliedBrightness, snap.targetBrightness);
         }
         SetWindowTextW(lblBrightness_, buf);
         SendMessageW(barBrightness_, PBM_SETPOS, snap.appliedBrightness, 0);
     } else {
-        swprintf(buf, 160, L"Độ sáng màn hình (DDC): --%%  (mục tiêu: %d%%)", snap.targetBrightness);
+        swprintf(buf, 160, tr.lblBrightnessEmptyFmt, snap.targetBrightness);
         SetWindowTextW(lblBrightness_, buf);
         SendMessageW(barBrightness_, PBM_SETPOS, 0, 0);
     }
 
-    swprintf(buf, 160, L"Màn hình DDC/CI (%d): ", snap.monitorCount);
-    std::wstring monLine = std::wstring(buf) + snap.monitorSummary;
+    swprintf(buf, 160, tr.lblMonitorsPrefixFmt, snap.monitorCount);
+    std::wstring monLine = buf;
+    if (snap.monitorStatuses.empty()) {
+        monLine += tr.lblNoDdcMonitor;
+    } else {
+        for (size_t i = 0; i < snap.monitorStatuses.size(); ++i) {
+            if (i > 0) monLine += L"  |  ";
+            monLine += snap.monitorStatuses[i].name;
+            if (snap.monitorStatuses[i].isPrimary) monLine += tr.lblPrimaryTag;
+            if (snap.monitorStatuses[i].currentPercent >= 0) {
+                monLine += L": " + std::to_wstring(snap.monitorStatuses[i].currentPercent) + L"%";
+            }
+        }
+    }
     SetWindowTextW(lblMonitors_, monLine.c_str());
 
-    SetWindowTextW(btnPause_, snap.paused ? L"Tiếp tục" : L"Tạm dừng");
+    SetWindowTextW(btnPause_, snap.paused ? tr.btnResume : tr.btnPause);
     UpdateTrayTooltip(snap);
 }
 
@@ -774,7 +841,7 @@ void MainWindow::AddTrayIcon() {
     nid_.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid_.uCallbackMessage = WM_TRAYICON;
     nid_.hIcon = trayIcon_ ? trayIcon_ : iconSmall_;
-    wcscpy_s(nid_.szTip, L"AutoDDC — Độ sáng màn hình tự động");
+    wcscpy_s(nid_.szTip, GetStrings(config_.language).trayTipDefault);
 
     if (Shell_NotifyIconW(NIM_ADD, &nid_)) {
         trayAdded_ = true;
@@ -806,14 +873,15 @@ void MainWindow::UpdateTrayIcon() {
 
 void MainWindow::UpdateTrayTooltip(const EngineSnapshot& snap) {
     if (!trayAdded_) return;
+    const UiStrings& tr = GetStrings(config_.language);
     wchar_t tip[128];
     if (snap.paused) {
-        swprintf(tip, 128, L"AutoDDC — Tạm dừng");
+        swprintf(tip, 128, L"%ls", tr.trayTipPaused);
     } else if (snap.hasReading && snap.appliedBrightness >= 0) {
-        swprintf(tip, 128, L"AutoDDC — Ánh sáng: %.0f%% -> Màn hình: %d%%",
+        swprintf(tip, 128, tr.trayTipActiveFmt,
                  snap.smoothedAmbientPercent, snap.appliedBrightness);
     } else {
-        swprintf(tip, 128, L"AutoDDC — %ls", snap.statusText.c_str());
+        swprintf(tip, 128, tr.trayTipStatusFmt, GetStatusText(config_.language, snap.statusCode));
     }
     nid_.uFlags = NIF_TIP;
     wcsncpy_s(nid_.szTip, tip, _TRUNCATE);
@@ -893,7 +961,7 @@ void MainWindow::HandleTrayWheel(int delta) {
     }
 
     wchar_t buf[96];
-    swprintf(buf, 96, L"AutoDDC  •  Bù độ sáng: %+d%%", config_.brightnessOffset);
+    swprintf(buf, 96, GetStrings(config_.language).osdOffsetFmt, config_.brightnessOffset);
     ShowOffsetOsd(buf);
 
     if (changed) {
@@ -986,16 +1054,17 @@ void MainWindow::ShowTrayMenu() {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
 
+    const UiStrings& tr = GetStrings(config_.language);
     EngineSnapshot snap = engine_.GetSnapshot();
-    AppendMenuW(menu, MF_STRING, IDM_TRAY_OPEN, L"Mở bảng điều khiển");
+    AppendMenuW(menu, MF_STRING, IDM_TRAY_OPEN, tr.trayMenuOpen);
     SetMenuDefaultItem(menu, IDM_TRAY_OPEN, FALSE);
     AppendMenuW(menu, MF_STRING | (snap.paused ? MF_CHECKED : 0), IDM_TRAY_PAUSE,
-                snap.paused ? L"Tiếp tục tự động" : L"Tạm dừng tự động");
-    AppendMenuW(menu, MF_STRING, IDM_TRAY_REFRESH, L"Quét lại màn hình && camera");
+                snap.paused ? tr.trayMenuResume : tr.trayMenuPause);
+    AppendMenuW(menu, MF_STRING, IDM_TRAY_REFRESH, tr.trayMenuRefresh);
     AppendMenuW(menu, MF_STRING | (config_.startWithWindows ? MF_CHECKED : 0), IDM_TRAY_AUTOSTART,
-                L"Khởi động cùng Windows");
+                tr.trayMenuAutoStart);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, IDM_TRAY_EXIT, L"Thoát");
+    AppendMenuW(menu, MF_STRING, IDM_TRAY_EXIT, tr.trayMenuExit);
 
     POINT pt;
     GetCursorPos(&pt);
@@ -1089,6 +1158,11 @@ LRESULT MainWindow::WndProc(UINT msg, WPARAM wParam, LPARAM lParam) {
         } else if (id == IDC_CHK_STARTMIN && !updatingControls_) {
             config_.startMinimized = (SendMessageW(chkStartMin_, BM_GETCHECK, 0, 0) == BST_CHECKED);
             SaveAndPushConfig();
+        } else if (id == IDC_COMBO_LANGUAGE && code == CBN_SELCHANGE && !updatingControls_) {
+            int sel = static_cast<int>(SendMessageW(comboLanguage_, CB_GETCURSEL, 0, 0));
+            config_.language = (sel == 1) ? AppLanguage::Vi : AppLanguage::En;
+            SaveAndPushConfig();
+            ApplyLanguage();
         } else if ((id == IDC_CHK_AUTOSTART && !updatingControls_) || id == IDM_TRAY_AUTOSTART) {
             bool enable = (id == IDM_TRAY_AUTOSTART)
                 ? !config_.startWithWindows

@@ -1,66 +1,69 @@
-# AutoDDC — Điều khiển độ sáng màn hình tự động (Camera + DDC/CI)
+# AutoDDC — Lightweight Ambient Screen Brightness Controller
 
-Ứng dụng Windows thuần C++20 (Win32 API + Media Foundation + DXVA2) siêu nhẹ để tự động điều chỉnh độ sáng nhiều màn hình ngoài qua **DDC/CI** dựa trên ánh sáng môi trường đo từ **camera/webcam**.
+**English** | [Tiếng Việt](README.vi.md)
 
-## Điểm tối ưu nhẹ CPU & RAM
+An ultra-lightweight native Windows C++20 utility (Win32 API + Media Foundation + DXVA2) that automatically adjusts the brightness of multiple external monitors via **DDC/CI** based on ambient room lighting measured from your **webcam**.
 
-- **Không dùng runtime nặng** (không Electron, không Python/OpenCV, không .NET, không Qt) — file thực thi độc lập chỉ **~290 KB**.
-- **Chọn định dạng camera nhẹ nhất**: ưu tiên định dạng YUV không nén (`YUY2` / `NV12` / `I420`) ở độ phân giải và FPS thấp nhất (ví dụ `160x120` hoặc `320x240`), đọc trực tiếp kênh độ sáng `Y` mà không cần giải mã JPEG/RGB.
-- **Tắt GPU/Hardware Transform** trong Media Foundation (`MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = FALSE`) để tránh cấp phát bộ nhớ D3D11/DXGI.
-- **Lấy mẫu lưới thưa (~1.200 điểm ảnh)**: tính trung bình độ sáng khung hình trong dưới 5 micro-giây.
-- **Bù phơi sáng tự động (Auto-Exposure Compensation)**: đọc giá trị EV phơi sáng từ driver camera (`IAMCameraControl`) kết hợp với độ sáng pixel (`EV_scene = log2(Y) - exposure`) để đo chính xác cả phòng tối lẫn phòng sáng dù webcam bật Auto-Exposure.
-- **0% CPU khi ẩn xuống khay hệ thống (System Tray)**: khi ẩn cửa sổ, timer cập nhật giao diện bị tắt hoàn toàn; khi màn hình tắt hoặc bấm Tạm dừng, camera được giải phóng ngay lập tức (tắt đèn LED webcam).
-- **Chống nhấp nháy & chuyển mượt**: lọc trung bình trượt (EMA), vùng trễ (deadband/hysteresis) và chuyển bậc độ sáng êm dịu qua DDC/CI.
+## Why AutoDDC is Ultra-Lightweight
 
-## Cấu trúc dự án
+- **Zero heavy runtimes** (no Electron, no Python/OpenCV, no .NET, no Qt) — standalone static executable is only **~320 KB** and uses **~3.8 MB Private RAM** in the background.
+- **Lightest native camera stream**: automatically selects uncompressed YUV (`YUY2` / `NV12` / `I420`) at the lowest resolution & frame rate (e.g., `160x120` or `320x240`), reading the luminance (`Y`) channel directly with zero JPEG/RGB decoding.
+- **No GPU/D3D11 overhead**: disables Media Foundation hardware transforms (`MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = FALSE`) to avoid allocating ~15–30 MB of GPU context memory.
+- **Sparse grid sampling (~1,200 pixels)**: computes frame brightness in under 5 microseconds.
+- **Auto-Exposure Compensation**: reads hardware exposure EV via `IAMCameraControl` (`EV_scene = log2(Y) - exposure`) so ambient readings stay accurate in both dark and bright rooms even when webcam auto-exposure is active.
+- **0% CPU when idle in System Tray**: UI timers stop completely when minimized to tray; the camera is released immediately (turning off the webcam LED) when paused or when the display turns off.
+
+## Key Features
+
+- **Multi-monitor DDC/CI luminance matching (nits)**: reads real EDID monitor names (`QueryDisplayConfig`) and maps target luminance (in nits) to each monitor's individual DDC% using per-monitor `Max nit`, `Min nit`, and `Offset` (with ceiling locked to the brightest monitor).
+- **Tray icon scroll-wheel offset control**: hover over the numeric offset icon in the System Tray and scroll up/down (`±3%` per notch) with an instant lightweight OSD pill — hooks mouse input **only** while hovering the tray icon.
+- **Numeric offset tray icon**: displays your live offset (`0`, `+3`, `-6`, ...) directly in the tray with color-coded feedback.
+- **Smooth & flicker-free**: EMA smoothing, perceptual brightness curve, hysteresis deadband, and gentle DDC stepping.
+- **Bilingual UI**: English (default) & Vietnamese, switchable live in the Control Panel.
+
+## Project Structure
 
 ```text
-f:\DDC project\
-├── src\
-│   ├── main.cpp               # Điểm vào WinMain, khóa 1 phiên bản chạy duy nhất
-│   ├── config.h / .cpp        # Đọc/lưu cấu hình autoddc.ini & khởi động cùng Windows
-│   ├── ddc_controller.h/.cpp  # Điều khiển đa màn hình DDC/CI qua DXVA2
-│   ├── camera_sensor.h/.cpp   # Cảm biến ánh sáng Media Foundation FPS thấp + bù EV
-│   ├── brightness_engine.h/.cpp # Bộ lọc EMA, đường cong độ sáng, luồng chạy nền
-│   └── ui_window.h / .cpp     # Cửa sổ cấu hình gọn nhẹ + icon System Tray
-├── res\
-│   ├── app.manifest           # Hỗ trợ DPI PerMonitorV2 + Common Controls v6
-│   └── app.rc                 # Resource nhúng manifest
-├── build.ps1                  # Script biên dịch nhanh bằng MSYS2 g++
-└── build\AutoDDC.exe          # File thực thi sau khi build
+├── src/
+│   ├── main.cpp               # WinMain entry point, single-instance mutex
+│   ├── i18n.h                 # Zero-allocation EN/VI string table
+│   ├── config.h / .cpp        # INI config persistence & Windows autostart
+│   ├── ddc_controller.h/.cpp  # Multi-monitor DDC/CI (DXVA2) + EDID names + nit mapping
+│   ├── camera_sensor.h/.cpp   # Low-FPS Media Foundation light sensor + EV compensation
+│   ├── brightness_engine.h/.cpp # EMA filter, perceptual curve, background worker
+│   └── ui_window.h / .cpp     # Compact Win32 UI, numeric tray icon, hover scroll OSD
+├── res/
+│   ├── app.manifest           # PerMonitorV2 DPI awareness + Common Controls v6
+│   └── app.rc                 # Resource script embedding manifest
+├── build.ps1                  # One-command MSYS2 g++ build script
+└── README.md
 ```
 
-## Cách biên dịch
+## Build Instructions
 
-Yêu cầu: MSYS2 UCRT64 (`g++`, `windres`) trong `PATH`.
+Requires MSYS2 UCRT64 (`g++`, `windres`) in `PATH`.
 
 ```powershell
-# Build bản Release (tối ưu dung lượng, liên kết tĩnh, chạy độc lập)
+# Release build (optimized size, static linking, standalone .exe)
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
-# Build bản Debug
+# Debug build
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -DebugBuild
 ```
 
-## Cách sử dụng
+## Usage
 
-1. Đảm bảo màn hình ngoài đã bật **DDC/CI** trong menu OSD của màn hình.
-2. Chạy `build\AutoDDC.exe`.
-3. Cửa sổ cấu hình sẽ hiển thị:
-   - **Trạng thái trực tiếp**: ánh sáng môi trường đo được, giá trị EV (nếu camera hỗ trợ), độ sáng DDC hiện tại và danh sách màn hình DDC/CI.
-   - **Cảm biến Camera**: chọn webcam nếu máy có nhiều camera.
-   - **Cân bằng độ sáng từng màn hình (nit)**: bật `Đồng bộ theo nit (khóa trần theo màn sáng nhất)`, chọn từng màn hình (hiển thị tên thật từ EDID), nhập `Max nit` (mặc định màn chính `350 nit`, màn phụ `250 nit`), `Min nit` và `Bù (%)` riêng rồi bấm **Lưu màn**.
-   - **Tinh chỉnh tự động**:
-     - `Min / Max`: giới hạn độ sáng tối thiểu & tối đa (mặc định `10%` – `100%`).
-     - `Offset`: bù sáng nhanh từ `-30%` đến `+30%`.
-     - `Chu kỳ lấy mẫu`: từ `0.5s` đến `10.0s` (mặc định `1.5s`).
-     - `Độ mượt (Smoothing)`: mức làm mượt EMA (càng cao càng êm, tránh nhảy đột ngột).
-     - `Chống nhấp nháy (Deadband)`: chỉ đổi độ sáng khi chênh lệch vượt ngưỡng (mặc định `3%`).
-4. Bấm dấu `X` hoặc nút **Ẩn xuống Tray** để thu gọn xuống khay hệ thống.
-   - **Di chuột lên icon AutoDDC ở khay hệ thống và lăn chuột lên/xuống**: chỉnh nhanh `Bù độ sáng (Offset)` từng nấc `±3%` (hiện thông báo nổi nhỏ gọn ngay trên icon, không ảnh hưởng cửa sổ đang mở).
-   - **Nhấp chuột phải** vào icon ở khay hệ thống để Tạm dừng/Tiếp tục, Quét lại thiết bị, bật Khởi động cùng Windows hoặc Thoát hoàn toàn.
+1. Make sure **DDC/CI** is enabled in your external monitor's OSD menu.
+2. Run `AutoDDC.exe` (download from [Releases](https://github.com/badat16/auto-ddc/releases) or build from source).
+3. Configure in the compact Control Panel:
+   - **Per-Monitor Luminance Matching (nits)**: select each monitor, set its `Max nit` (e.g., `350` for primary, `250` for secondary), `Min nit`, and fine `Offset (%)`, then click **Save**.
+   - **Auto-Brightness Tuning**: adjust `Min`/`Max` brightness, global `Offset`, `Sample interval`, `Smoothing`, and `Deadband`.
+   - **Language**: switch live between `English` and `Tiếng Việt`.
+4. Close (`X`) or click **Hide to Tray** to run silently in the background:
+   - **Hover & scroll wheel** over the tray icon to quickly adjust brightness offset (`±3%`).
+   - **Left-click** the tray icon to toggle the Control Panel; **Right-click** for quick actions (Pause/Resume, Rescan, Start with Windows, Exit).
 
-## File cấu hình
+## Configuration File
 
-Cấu hình tự động lưu tại `autoddc.ini` nằm cùng thư mục với `AutoDDC.exe`.
-Có thể chạy kèm tham số `--minimized` để khởi chạy ẩn ngay xuống khay hệ thống.
+Settings are saved automatically in `autoddc.ini` alongside `AutoDDC.exe`.
+Pass `--minimized` on the command line to start hidden directly in the System Tray.

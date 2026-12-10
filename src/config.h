@@ -1,5 +1,7 @@
 #pragma once
 
+#include "i18n.h"
+
 #include <string>
 #include <vector>
 
@@ -22,6 +24,7 @@ struct AppConfig {
     bool startMinimized = false;     // Start hidden in system tray
     bool startWithWindows = false;   // HKCU\...\Run entry
     bool paused = false;             // Start paused or active
+    AppLanguage language = AppLanguage::En; // Default: English
     std::wstring cameraSymbolicLink; // Empty = first available camera
     std::vector<MonitorCalibration> monitors;
 

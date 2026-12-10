@@ -89,6 +89,10 @@ AppConfig ConfigManager::Load() {
     cfg.paused = GetPrivateProfileIntW(kSection, L"Paused", 0, path.c_str()) != 0;
     cfg.startWithWindows = IsAutoStartEnabled();
 
+    wchar_t langBuf[16] = {};
+    GetPrivateProfileStringW(kSection, L"Language", L"en", langBuf, 16, path.c_str());
+    cfg.language = (_wcsicmp(langBuf, L"vi") == 0) ? AppLanguage::Vi : AppLanguage::En;
+
     wchar_t camBuf[512] = {};
     GetPrivateProfileStringW(kSection, L"CameraLink", L"", camBuf, 512, path.c_str());
     cfg.cameraSymbolicLink = camBuf;
@@ -126,6 +130,7 @@ void ConfigManager::Save(const AppConfig& cfg) {
     WriteIniInt(path, kSection, L"SyncByNits", cfg.syncByNits ? 1 : 0);
     WriteIniInt(path, kSection, L"StartMinimized", cfg.startMinimized ? 1 : 0);
     WriteIniInt(path, kSection, L"Paused", cfg.paused ? 1 : 0);
+    WritePrivateProfileStringW(kSection, L"Language", (cfg.language == AppLanguage::Vi) ? L"vi" : L"en", path.c_str());
     WritePrivateProfileStringW(kSection, L"CameraLink", cfg.cameraSymbolicLink.c_str(), path.c_str());
 
     WriteIniInt(path, kSection, L"MonitorCalCount", static_cast<int>(cfg.monitors.size()));

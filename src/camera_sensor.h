@@ -1,5 +1,7 @@
 #pragma once
 
+#include "i18n.h"
+
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -20,7 +22,7 @@ struct AmbientReading {
     double ambientPercent = 0.0;      // Final ambient score 0..100 (with optional exposure comp)
     bool hasExposure = false;
     long exposureEv = 0;              // Raw IAMCameraControl exposure value (log2 sec)
-    std::wstring statusText;
+    EngineStatusCode statusCode = EngineStatusCode::CameraNotOpen;
 };
 
 class CameraLightSensor {

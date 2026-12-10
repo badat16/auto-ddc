@@ -29,7 +29,7 @@ struct EngineSnapshot {
     std::wstring monitorSummary;
     std::vector<MonitorStatus> monitorStatuses;
     std::wstring cameraFormatInfo;
-    std::wstring statusText = L"Đang khởi tạo...";
+    EngineStatusCode statusCode = EngineStatusCode::Initializing;
 };
 
 class BrightnessEngine {

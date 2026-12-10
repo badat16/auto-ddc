@@ -174,7 +174,7 @@ void BrightnessEngine::WorkerLoop() {
                 std::lock_guard<std::mutex> lock(mutex_);
                 snapshot_.cameraOpen = false;
                 snapshot_.cameraFormatInfo.clear();
-                snapshot_.statusText = isDisplayOff ? L"Màn hình đang tắt (chờ)" : L"Đang tạm dừng";
+                snapshot_.statusCode = isDisplayOff ? EngineStatusCode::DisplayOff : EngineStatusCode::Paused;
             }
 
             std::unique_lock<std::mutex> lock(mutex_);
@@ -197,7 +197,7 @@ void BrightnessEngine::WorkerLoop() {
                     std::lock_guard<std::mutex> lock(mutex_);
                     snapshot_.cameraOpen = false;
                     snapshot_.cameraFormatInfo.clear();
-                    snapshot_.statusText = L"Không mở được camera (đang bận hoặc chưa cắm) — thử lại sau 4s";
+                    snapshot_.statusCode = EngineStatusCode::CameraUnavailable;
                 }
                 std::unique_lock<std::mutex> lock(mutex_);
                 cv_.wait_for(lock, std::chrono::seconds(4), [&]() {
@@ -217,7 +217,7 @@ void BrightnessEngine::WorkerLoop() {
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 snapshot_.cameraOpen = camera_.IsOpen();
-                snapshot_.statusText = reading.statusText;
+                snapshot_.statusCode = reading.statusCode;
             }
             std::unique_lock<std::mutex> lock(mutex_);
             cv_.wait_for(lock, std::chrono::seconds(3), [&]() {
@@ -279,9 +279,9 @@ void BrightnessEngine::WorkerLoop() {
             snapshot_.monitorSummary = std::move(summary);
             snapshot_.monitorStatuses = std::move(statuses);
             snapshot_.cameraOpen = true;
-            snapshot_.statusText = (ddc_.GetSupportedCount() > 0)
-                ? L"Đang hoạt động"
-                : L"Đang đo ánh sáng (chưa có màn hình DDC/CI)";
+            snapshot_.statusCode = (ddc_.GetSupportedCount() > 0)
+                ? EngineStatusCode::Active
+                : EngineStatusCode::ActiveNoDdc;
         }
 
         // Sleep until next sample (or shorter ramp interval if still stepping toward target).

@@ -123,7 +123,7 @@ void DdcController::EnumerateLocked() {
             } else if (phys[i].szPhysicalMonitorDescription[0] != L'\0') {
                 info.name = phys[i].szPhysicalMonitorDescription;
             } else {
-                info.name = L"Màn hình #" + std::to_wstring(c->list->size() + 1);
+                info.name = L"Monitor #" + std::to_wstring(c->list->size() + 1);
             }
 
             DWORD minB = 0, curB = 0, maxB = 100;
